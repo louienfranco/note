@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Markdown Notes — Test Suite</title>
+
+  <!-- Same Tailwind setup as the app so the dashboard shares the Zinc theme -->
+  <script src="https://cdn.tailwindcss.com?plugins=typography"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
+          },
+          keyframes: {
+            'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },
+            'slide-down': {
+              from: { opacity: '0', transform: 'translateY(-4px)' },
+              to: { opacity: '1', transform: 'translateY(0)' },
+            },
+          },
+          animation: {
+            'fade-in': 'fade-in 150ms ease-out both',
+            'slide-down': 'slide-down 160ms cubic-bezier(0.16, 1, 0.3, 1) both',
+          },
+        },
+      },
+    };
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Reuse the app stylesheet: scrollbars, prose, toolbar + theme classes -->
+  <link rel="stylesheet" href="styles.css" />
+
+  <style>
+    /* Dashboard-only styles */
+    .stat-card {
+      transition: border-color 120ms ease, background-color 120ms ease;
+    }
+    .suite-body {
+      overflow: hidden;
+    }
+    .suite[data-open='true'] .suite-body {
+      display: block;
+    }
+    .suite[data-open='false'] .suite-body {
+      display: none;
+    }
+    .suite[data-open='true'] .chevron {
+      transform: rotate(90deg);
+    }
+    .chevron {
+      transition: transform 140ms ease;
+    }
+    /* Test row status stripe */
+    .test-row[data-status='passed'] {
+      border-left-color: rgb(16 185 129);
+    }
+    .test-row[data-status='failed'] {
+      border-left-color: rgb(220 38 38);
+    }
+    .test-row[data-status='error'] {
+      border-left-color: rgb(217 119 6);
+    }
+    html.dark .test-row[data-status='passed'] {
+      border-left-color: rgb(16 185 129);
+    }
+    html.dark .test-row[data-status='failed'] {
+      border-left-color: rgb(248 113 113);
+    }
+    /* Progress bar */
+    #progress-bar {
+      transition: width 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    /* Keep the log readable for long stack traces */
+    .log-pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+
+<body class="min-h-full bg-zinc-50 text-zinc-950 antialiased dark:bg-zinc-950 dark:text-zinc-50 font-sans">
+  <div class="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
+
+    <!-- ============================================================
+         HEADER
+         ============================================================ -->
+    <header class="flex flex-col gap-4 border-b border-zinc-200 pb-6 dark:border-zinc-800 sm:flex-row sm:items-start sm:justify-between">
+      <div class="flex items-start gap-3">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-900 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
+          <i data-lucide="flask-conical" class="h-5 w-5"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-semibold tracking-tight">Markdown Notes — Test Suite</h1>
+          <p class="mt-1 max-w-xl text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
+            Zero-build, in-browser unit &amp; integration tests. The app boots inside an isolated
+            iframe namespace, so your real notes are never read, modified or deleted.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex shrink-0 items-center gap-2">
+        <button
+          id="theme-toggle"
+          type="button"
+          aria-label="Toggle dark mode"
+          class="inline-flex h-9 w-9 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 shadow-sm transition-colors hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+        >
+          <i data-lucide="moon" class="h-4 w-4 dark:hidden"></i>
+          <i data-lucide="sun" class="hidden h-4 w-4 dark:block"></i>
+        </button>
+
+        <button
+          id="run-tests"
+          type="button"
+          class="inline-flex h-9 items-center gap-2 rounded-md bg-zinc-900 px-4 text-sm font-medium text-zinc-50 shadow-sm transition-colors hover:bg-zinc-900/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-50/90 dark:focus-visible:ring-zinc-600 dark:focus-visible:ring-offset-zinc-950"
+        >
+          <i data-lucide="play" class="h-3.5 w-3.5"></i>
+          <span id="run-label">Run Tests Again</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ============================================================
+         SUMMARY CARDS
+         ============================================================ -->
+    <section class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Test summary">
+      <div class="stat-card rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/50">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Total</span>
+          <i data-lucide="list-checks" class="h-3.5 w-3.5 text-zinc-400 dark:text-zinc-500"></i>
+        </div>
+        <p id="stat-total" class="mt-2 text-2xl font-semibold tabular-nums tracking-tight">0</p>
+      </div>
+
+      <div class="stat-card rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/50">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Passed</span>
+          <i data-lucide="check-circle-2" class="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-500"></i>
+        </div>
+        <p class="mt-2 flex items-baseline gap-2">
+          <span id="stat-passed" class="text-2xl font-semibold tabular-nums tracking-tight text-emerald-600 dark:text-emerald-500">0</span>
+          <span id="badge-passed" class="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-400">passed</span>
+        </p>
+      </div>
+
+      <div class="stat-card rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/50">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Failed</span>
+          <i data-lucide="x-circle" class="h-3.5 w-3.5 text-red-600 dark:text-red-500"></i>
+        </div>
+        <p class="mt-2 flex items-baseline gap-2">
+          <span id="stat-failed" class="text-2xl font-semibold tabular-nums tracking-tight text-red-600 dark:text-red-500">0</span>
+          <span id="badge-failed" class="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">failed</span>
+        </p>
+      </div>
+
+      <div class="stat-card rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/50">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Duration</span>
+          <i data-lucide="timer" class="h-3.5 w-3.5 text-zinc-400 dark:text-zinc-500"></i>
+        </div>
+        <p class="mt-2 flex items-baseline gap-1">
+          <span id="stat-time" class="text-2xl font-semibold tabular-nums tracking-tight">0</span>
+          <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400">ms</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         RESULT BANNER + PROGRESS
+         ============================================================ -->
+    <section class="mt-4">
+      <div
+        id="result-banner"
+        class="flex flex-col gap-2 rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/50 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div class="flex items-center gap-2.5">
+          <span id="banner-icon" class="flex h-7 w-7 items-center justify-center rounded-full border border-zinc-200 bg-zinc-50 text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+            <i data-lucide="loader-circle" class="h-3.5 w-3.5 animate-spin"></i>
+          </span>
+          <div>
+            <p id="banner-title" class="text-sm font-semibold tracking-tight">Running tests…</p>
+            <p id="banner-subtitle" class="text-xs text-zinc-500 dark:text-zinc-400">
+              Booting the app in an isolated iframe.
+            </p>
+          </div>
+        </div>
+        <div class="text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+          <span id="progress-label">0 / 0</span>
+        </div>
+      </div>
+
+      <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+        <div id="progress-bar" class="h-full w-0 rounded-full bg-zinc-900 dark:bg-zinc-100"></div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         ISOLATION NOTICE
+         ============================================================ -->
+    <section class="mt-4 flex items-start gap-2.5 rounded-lg border border-zinc-200 bg-zinc-100/60 p-3 text-xs leading-relaxed text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/40 dark:text-zinc-400">
+      <i data-lucide="shield-check" class="mt-0.5 h-3.5 w-3.5 shrink-0"></i>
+      <p>
+        <span class="font-semibold text-zinc-900 dark:text-zinc-100">Data isolation:</span>
+        the suite writes only to the
+        <code class="rounded border border-zinc-200 bg-white px-1 py-0.5 font-mono text-[11px] dark:border-zinc-700 dark:bg-zinc-950">md_notes_test_env</code>
+        namespace and <code class="rounded border border-zinc-200 bg-white px-1 py-0.5 font-mono text-[11px] dark:border-zinc-700 dark:bg-zinc-950">sessionStorage</code>,
+        then removes every key it created when the run finishes. Your note keys
+        (<code class="rounded border border-zinc-200 bg-white px-1 py-0.5 font-mono text-[11px] dark:border-zinc-700 dark:bg-zinc-950">mdnotes:*</code>) are never touched.
+      </p>
+    </section>
+
+    <!-- ============================================================
+         SUITE RESULTS (collapsible log)
+         ============================================================ -->
+    <section class="mt-6" aria-label="Test results">
+      <div class="mb-2 flex items-center justify-between">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          Detailed log
+        </h2>
+        <div class="flex items-center gap-2">
+          <button
+            id="expand-all"
+            type="button"
+            class="inline-flex h-7 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          >
+            <i data-lucide="chevrons-down" class="h-3 w-3"></i>
+            Expand all
+          </button>
+          <button
+            id="collapse-all"
+            type="button"
+            class="inline-flex h-7 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          >
+            <i data-lucide="chevrons-up" class="h-3 w-3"></i>
+            Collapse all
+          </button>
+          <button
+            id="copy-log"
+            type="button"
+            class="inline-flex h-7 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          >
+            <i data-lucide="clipboard-copy" class="h-3 w-3"></i>
+            Copy
+          </button>
+        </div>
+      </div>
+
+      <div id="suites" class="space-y-2" role="list" aria-live="polite"></div>
+    </section>
+
+    <!-- ============================================================
+         FOOTER
+         ============================================================ -->
+    <footer class="mt-8 flex flex-col gap-1 border-t border-zinc-200 pt-4 text-[11px] text-zinc-500 dark:border-zinc-800 dark:text-zinc-400 sm:flex-row sm:items-center sm:justify-between">
+      <p>Served over <code class="font-mono">http://</code> or <code class="font-mono">file://</code> — no Node, no bundler, no dependencies.</p>
+      <p id="footer-meta" class="font-mono tabular-nums">—</p>
+    </footer>
+  </div>
+
+  <!-- ============================================================
+       Hidden iframe: the real app under test, in an isolated namespace
+       ============================================================ -->
+  <!--
+    The iframe is laid out at a real desktop size (1280×800) so responsive
+    code paths (`window.innerWidth`, the mobile drawer, the split view) behave
+    exactly as they do for a user. The wrapper is scaled to 0 and transparent,
+    which removes it from view without shrinking the iframe's layout box.
+  -->
+  <div
+    aria-hidden="true"
+    style="position: fixed; top: 0; left: 0; width: 1280px; height: 800px; transform: scale(0); transform-origin: 0 0; opacity: 0; pointer-events: none; z-index: -1000; overflow: hidden;"
+  >
+    <iframe
+      id="app-frame"
+      title="Application under test"
+      width="1280"
+      height="800"
+      style="width: 1280px; height: 800px; border: 0;"
+      src="about:blank"
+    ></iframe>
+  </div>
+
+  <!-- Lucide for the dashboard chrome -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- The suite -->
+  <script src="tests.js"></script>
+</body>
+</html>

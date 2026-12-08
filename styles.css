@@ -1,0 +1,608 @@
+/* ==========================================================================
+   styles.css — custom scrollbars, mobile utilities, markdown preview polish
+   Loaded after the Tailwind CDN script. Only things Tailwind can't express
+   cleanly (pseudo-elements, cross-browser scrollbar styling, prose overrides)
+   live here.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Base / reset niceties
+   -------------------------------------------------------------------------- */
+
+:root {
+  color-scheme: light;
+  --ring-zinc: 161 161 170; /* zinc-400 */
+  --editor-line-height: 1.7;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+  /* Prevent iOS rubber-band scrolling of the whole document */
+  overscroll-behavior: none;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Kill the default focus outline — we use Tailwind focus-visible rings */
+*:focus {
+  outline: none;
+}
+
+/* Respect users who prefer less motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. Custom scrollbars (WebKit + Firefox)
+   -------------------------------------------------------------------------- */
+
+/* Thin, unobtrusive scrollbars everywhere */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(212 212 216) transparent; /* zinc-300 */
+}
+
+html.dark * {
+  scrollbar-color: rgb(63 63 70) transparent; /* zinc-700 */
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgb(212 212 216); /* zinc-300 */
+  border-radius: 9999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+  transition: background-color 150ms ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(161 161 170); /* zinc-400 */
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background-color: rgb(63 63 70); /* zinc-700 */
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(82 82 91); /* zinc-600 */
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Utility: hide scrollbars entirely (used by the mobile formatting toolbar) */
+.scrollbar-none {
+  -ms-overflow-style: none; /* IE / Edge legacy */
+  scrollbar-width: none; /* Firefox */
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* --------------------------------------------------------------------------
+   3. Editor textarea
+   -------------------------------------------------------------------------- */
+
+#editor {
+  line-height: var(--editor-line-height);
+  tab-size: 2;
+  -moz-tab-size: 2;
+  /* iOS: avoid the grey tap flash and text-size adjustment */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* Keep long words from creating a horizontal scrollbar */
+  overflow-wrap: break-word;
+  word-break: break-word;
+  resize: none;
+  caret-color: rgb(24 24 27); /* zinc-900 */
+}
+
+html.dark #editor {
+  caret-color: rgb(244 244 245); /* zinc-100 */
+}
+
+#editor::placeholder {
+  opacity: 1;
+}
+
+/* --------------------------------------------------------------------------
+   4. Search input — strip the native decoration
+   -------------------------------------------------------------------------- */
+
+#search-input::-webkit-search-decoration,
+#search-input::-webkit-search-cancel-button,
+#search-input::-webkit-search-results-button,
+#search-input::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   5. Sidebar note cards
+   -------------------------------------------------------------------------- */
+
+.note-card {
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.note-card[aria-current='true'] {
+  background-color: rgb(255 255 255);
+  border-color: rgb(228 228 231); /* zinc-200 */
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+
+html.dark .note-card[aria-current='true'] {
+  background-color: rgb(24 24 27); /* zinc-900 */
+  border-color: rgb(39 39 42); /* zinc-800 */
+}
+
+/* Clamp note preview text to two lines */
+.note-card-preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------------------
+   6. Markdown preview adjustments (Tailwind Typography overrides)
+   -------------------------------------------------------------------------- */
+
+#preview {
+  /* Long URLs and hash strings shouldn't blow out the layout */
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+/* Task lists rendered by marked.
+   Newer marked builds emit no `.task-list-item` class, so we target both the
+   classic classes and the `:has()` structural signature. */
+#preview ul.contains-task-list,
+#preview ul:has(> li > input[type='checkbox']) {
+  list-style: none;
+  padding-left: 0;
+}
+
+#preview li.task-list-item,
+#preview li:has(> input[type='checkbox']) {
+  list-style: none;
+  padding-left: 0;
+}
+
+#preview li.task-list-item > input[type='checkbox'],
+#preview li > input[type='checkbox']:first-child {
+  margin-left: 0;
+}
+
+#preview li.task-list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding-left: 0;
+}
+
+#preview li.task-list-item::marker {
+  content: '';
+}
+
+#preview li.task-list-item input[type='checkbox'] {
+  margin-top: 0.4em;
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  accent-color: rgb(24 24 27);
+  border-radius: 4px;
+}
+
+html.dark #preview li.task-list-item input[type='checkbox'] {
+  accent-color: rgb(250 250 250);
+}
+
+/* Tables scroll on narrow screens instead of overflowing */
+#preview .table-wrapper {
+  overflow-x: auto;
+}
+
+#preview table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+}
+
+@media (min-width: 768px) {
+  #preview table {
+    display: table;
+    white-space: normal;
+  }
+}
+
+/* Inline code: soft chip instead of a solid block */
+#preview :not(pre) > code {
+  background-color: rgb(244 244 245); /* zinc-100 */
+  color: rgb(24 24 27);
+  border: 1px solid rgb(228 228 231);
+  border-radius: 4px;
+  padding: 0.1rem 0.3rem;
+  font-size: 0.8125em;
+  font-weight: 500;
+  word-break: break-word;
+}
+
+html.dark #preview :not(pre) > code {
+  background-color: rgb(39 39 42 / 0.8); /* zinc-800 */
+  color: rgb(244 244 245);
+  border-color: rgb(63 63 70);
+}
+
+/* Code blocks: tight, shadcn-ish */
+#preview pre {
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  padding: 0.875rem 1rem;
+  overflow-x: auto;
+}
+
+#preview pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+}
+
+/* Blockquotes: clean left rule, no italics */
+#preview blockquote {
+  font-style: normal;
+  border-left-width: 3px;
+  border-left-color: rgb(212 212 216);
+  color: rgb(82 82 91);
+  padding-left: 1rem;
+}
+
+html.dark #preview blockquote {
+  border-left-color: rgb(63 63 70);
+  color: rgb(161 161 170);
+}
+
+#preview blockquote p:first-of-type::before,
+#preview blockquote p:last-of-type::after {
+  content: '';
+}
+
+/* Headings: tighter tracking, shadcn-like weight */
+#preview h1,
+#preview h2,
+#preview h3 {
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+
+#preview h1 {
+  font-size: 1.75rem;
+  margin-top: 0;
+}
+
+#preview h2 {
+  font-size: 1.3rem;
+}
+
+#preview h3 {
+  font-size: 1.1rem;
+}
+
+#preview h1,
+#preview h2 {
+  padding-bottom: 0.35em;
+  border-bottom: 1px solid rgb(228 228 231);
+}
+
+html.dark #preview h1,
+html.dark #preview h2 {
+  border-bottom-color: rgb(39 39 42);
+}
+
+/* Links: underline on hover only, like shadcn docs */
+#preview a {
+  text-decoration: none;
+  font-weight: 500;
+  border-bottom: 1px solid rgb(212 212 216);
+  transition: border-color 120ms ease, color 120ms ease;
+}
+
+#preview a:hover {
+  border-bottom-color: currentColor;
+}
+
+html.dark #preview a {
+  border-bottom-color: rgb(63 63 70);
+}
+
+/* Horizontal rules */
+#preview hr {
+  border-color: rgb(228 228 231);
+  margin: 2rem 0;
+}
+
+html.dark #preview hr {
+  border-color: rgb(39 39 42);
+}
+
+/* Images never overflow the pane */
+#preview img {
+  border-radius: 0.5rem;
+  border: 1px solid rgb(228 228 231);
+  max-width: 100%;
+  height: auto;
+}
+
+html.dark #preview img {
+  border-color: rgb(39 39 42);
+}
+
+/* Interactive task checkboxes (clickable in the preview pane) */
+#preview input.task-checkbox {
+  cursor: pointer;
+  transition: transform 100ms ease;
+}
+
+#preview input.task-checkbox:hover {
+  transform: scale(1.12);
+}
+
+#preview input.task-checkbox:focus-visible {
+  outline: 2px solid rgb(161 161 170);
+  outline-offset: 2px;
+}
+
+/* The checkbox belongs to the list item, not to a text selection */
+#preview li:has(> input.task-checkbox) {
+  user-select: none;
+}
+
+/* --------------------------------------------------------------------------
+   7. Segmented control states (Edit | Split | Preview)
+   -------------------------------------------------------------------------- */
+
+.view-tab[aria-selected='true'] {
+  background-color: rgb(255 255 255);
+  color: rgb(24 24 27);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.06), 0 0 0 1px rgb(228 228 231);
+}
+
+.view-tab[aria-selected='false']:hover {
+  color: rgb(24 24 27);
+}
+
+html.dark .view-tab[aria-selected='true'] {
+  background-color: rgb(39 39 42); /* zinc-800 */
+  color: rgb(250 250 250);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 0 0 1px rgb(63 63 70);
+}
+
+html.dark .view-tab[aria-selected='false']:hover {
+  color: rgb(244 244 245);
+}
+
+/* --------------------------------------------------------------------------
+   8. Toolbar buttons (avoid double borders when scrolling)
+   -------------------------------------------------------------------------- */
+
+#toolbar-buttons > button {
+  flex: none;
+}
+
+/* Thin divider between toolbar groups */
+.toolbar-divider {
+  width: 1px;
+  height: 1.25rem;
+  flex: none;
+  margin: 0 0.25rem;
+  background-color: rgb(228 228 231);
+}
+
+html.dark .toolbar-divider {
+  background-color: rgb(39 39 42);
+}
+
+/* --------------------------------------------------------------------------
+   9. Save status dot animation
+   -------------------------------------------------------------------------- */
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 4px rgb(16 185 129 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0);
+  }
+}
+
+#save-status[data-state='saving'] #save-dot {
+  background-color: rgb(217 119 6); /* amber-600 */
+  animation: pulse-ring 1s ease-out infinite;
+}
+
+#save-status[data-state='saved'] #save-dot {
+  background-color: rgb(16 185 129); /* emerald-500 */
+}
+
+#save-status[data-state='error'] #save-dot {
+  background-color: rgb(220 38 38); /* red-600 */
+}
+
+#save-status[data-state='error'] #save-text {
+  color: rgb(220 38 38);
+}
+
+html.dark #save-status[data-state='error'] #save-text {
+  color: rgb(248 113 113);
+}
+
+/* --------------------------------------------------------------------------
+   10. Sidebar drawer transition (mobile Sheet)
+   -------------------------------------------------------------------------- */
+
+#sidebar {
+  will-change: transform;
+}
+
+/* Static sidebar on desktop: no transform, no animation */
+@media (min-width: 768px) {
+  #sidebar {
+    display: flex !important;
+    transform: none !important;
+    animation: none !important;
+    position: static !important;
+  }
+
+  #sidebar-backdrop {
+    display: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   11. Mobile utilities
+   -------------------------------------------------------------------------- */
+
+/* Keep the formatting toolbar clear of the iOS home indicator */
+@supports (padding: max(0px)) {
+  #toolbar {
+    padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+  }
+
+  footer {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/* A slide-over sheet must be opaque: the translucent desktop sidebar
+   (bg-zinc-50/80) would let the editor bleed through on phones. */
+@media (max-width: 767px) {
+  #sidebar {
+    background-color: rgb(250 250 250); /* zinc-50 */
+    backdrop-filter: none;
+    box-shadow: 0 0 0 1px rgb(228 228 231), 0 10px 30px -10px rgb(0 0 0 / 0.25);
+  }
+
+  html.dark #sidebar {
+    background-color: rgb(24 24 27); /* zinc-900 */
+    box-shadow: 0 0 0 1px rgb(39 39 42), 0 10px 30px -10px rgb(0 0 0 / 0.7);
+  }
+
+  #sidebar .note-card[aria-current='true'] {
+    background-color: #fff;
+  }
+
+  html.dark #sidebar .note-card[aria-current='true'] {
+    background-color: rgb(39 39 42);
+  }
+
+  /* Toast sits above the status bar, never under the home indicator */
+  #toast {
+    bottom: 3.25rem;
+  }
+}
+
+/* Prevent text selection flicker on tappable controls */
+button,
+[role='tab'] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* On mobile, give the editor a comfortable min-height so the
+   bottom padding isn't clipped by the keyboard */
+@media (max-width: 767px) {
+  #editor {
+    min-height: 100%;
+    padding-bottom: 4rem;
+  }
+
+  #pane-preview {
+    padding-bottom: 3rem;
+  }
+}
+
+/* Hide selection highlight inside the preview when just reading */
+#preview {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* --------------------------------------------------------------------------
+   12. Print — export a clean copy of the note
+   -------------------------------------------------------------------------- */
+
+@media print {
+  header,
+  #sidebar,
+  #sidebar-backdrop,
+  #toolbar,
+  footer,
+  #delete-dialog,
+  #toast,
+  #no-results-state,
+  #empty-state {
+    display: none !important;
+  }
+
+  #pane-editor {
+    display: none !important;
+  }
+
+  #pane-preview {
+    border: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  body,
+  #preview {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  #preview pre,
+  #preview code {
+    border: 1px solid #ddd !important;
+    background: #fafafa !important;
+    color: #111 !important;
+  }
+}

@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+  <meta name="description" content="A clean, local-first Markdown note-taking workspace with live preview, auto-save and import/export." />
+  <title>Markdown Notes</title>
+
+  <!-- ===================================================================
+       1. Tailwind CSS + Typography plugin (CDN, JIT in the browser)
+       =================================================================== -->
+  <script src="https://cdn.tailwindcss.com?plugins=typography"></script>
+  <script>
+    /* Tailwind runtime configuration — must run before styles are requested. */
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
+          },
+          keyframes: {
+            'fade-in': {
+              from: { opacity: '0' },
+              to: { opacity: '1' },
+            },
+            'zoom-in': {
+              from: { opacity: '0', transform: 'translateY(4px) scale(0.97)' },
+              to: { opacity: '1', transform: 'translateY(0) scale(1)' },
+            },
+            'slide-in-left': {
+              from: { transform: 'translateX(-100%)' },
+              to: { transform: 'translateX(0)' },
+            },
+            'slide-out-left': {
+              from: { transform: 'translateX(0)' },
+              to: { transform: 'translateX(-100%)' },
+            },
+            'toast-in': {
+              from: { opacity: '0', transform: 'translateY(8px)' },
+              to: { opacity: '1', transform: 'translateY(0)' },
+            },
+          },
+          animation: {
+            'fade-in': 'fade-in 150ms ease-out both',
+            'zoom-in': 'zoom-in 160ms cubic-bezier(0.16, 1, 0.3, 1) both',
+            'slide-in-left': 'slide-in-left 220ms cubic-bezier(0.32, 0.72, 0, 1) both',
+            'slide-out-left': 'slide-out-left 180ms cubic-bezier(0.32, 0.72, 0, 1) both',
+            'toast-in': 'toast-in 160ms ease-out both',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- ===================================================================
+       2. Google Fonts — Inter (UI) + JetBrains Mono (editor/code)
+       =================================================================== -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <!--
+    Prevent a flash of the wrong theme: apply the saved (or system) theme
+    before first paint. `storage.js` re-reads the same key later on.
+  -->
+  <script>
+    (function () {
+      try {
+        // Honour ?storageNS=<ns> so isolated instances (tests/profiles) read
+        // their own preferences instead of the default namespace.
+        var prefsKey = 'mdnotes:prefs:v1';
+        try {
+          var ns = new URLSearchParams(location.search).get('storageNS');
+          if (ns) prefsKey = 'mdnotes:' + String(ns).replace(/[^a-zA-Z0-9_-]/g, '') + ':prefs:v1';
+        } catch (e) { /* keep default key */ }
+        var saved = JSON.parse(localStorage.getItem(prefsKey) || '{}');
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var theme = saved && saved.theme ? saved.theme : (prefersDark ? 'dark' : 'light');
+        if (theme === 'dark') document.documentElement.classList.add('dark');
+        else document.documentElement.classList.remove('dark');
+      } catch (e) {
+        /* localStorage unavailable — stay on light */
+      }
+    })();
+  </script>
+
+  <!--
+    Application styles.
+    Security: all Markdown → HTML output is sanitised with DOMPurify
+    (see editor.js → sanitize()) before it is written to innerHTML.
+  -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body
+  class="h-full bg-white text-zinc-950 antialiased dark:bg-zinc-950 dark:text-zinc-50 font-sans"
+>
+  <!-- ==================================================================
+       APP WORKSPACE — loads straight into the product, no landing page
+       ================================================================== -->
+  <div class="h-[100dvh] w-screen overflow-hidden flex flex-col bg-white dark:bg-zinc-950">
+
+    <!-- ============================================================
+         TOP HEADER
+         ============================================================ -->
+    <header
+      class="flex h-14 shrink-0 items-center gap-2 border-b border-zinc-200 bg-white px-3 dark:border-zinc-800 dark:bg-zinc-950 sm:px-4"
+    >
+      <!-- Mobile: open sidebar drawer -->
+      <button
+        id="menu-button"
+        type="button"
+        class="inline-flex h-9 w-9 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100 dark:focus-visible:ring-zinc-600 dark:focus-visible:ring-offset-zinc-950 md:hidden"
+        aria-label="Open notes sidebar"
+        aria-controls="sidebar"
+        aria-expanded="false"
+      >
+        <i data-lucide="menu" class="h-4 w-4"></i>
+      </button>
+
+      <!-- Brand -->
+      <div class="flex min-w-0 items-center gap-2">
+        <div
+          class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 sm:flex"
+        >
+          <i data-lucide="notebook-pen" class="h-4 w-4"></i>
+        </div>
+        <span class="truncate text-sm font-semibold tracking-tight">Markdown Notes</span>
+      </div>
+
+      <!-- Segmented control: Edit | Split | Preview -->
+      <div class="flex flex-1 justify-center">
+        <div
+          id="view-switcher"
+          role="tablist"
+          aria-label="Editor view mode"
+          class="inline-flex h-9 items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 p-1 dark:border-zinc-800 dark:bg-zinc-900/50"
+        >
+          <button
+            type="button"
+            role="tab"
+            data-view="edit"
+            aria-selected="false"
+            class="view-tab inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-zinc-500 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-400"
+          >
+            <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+            <span class="hidden sm:inline">Edit</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-view="split"
+            aria-selected="false"
+            class="view-tab inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-zinc-500 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-400"
+          >
+            <i data-lucide="columns-2" class="h-3.5 w-3.5"></i>
+            <span class="hidden sm:inline">Split</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-view="preview"
+            aria-selected="false"
+            class="view-tab inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-zinc-500 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-400"
+          >
+            <i data-lucide="eye" class="h-3.5 w-3.5"></i>
+            <span class="hidden sm:inline">Preview</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right-side actions -->
+      <div class="flex items-center gap-1">
+        <button
+          id="export-md-button"
+          type="button"
+          title="Export active note as Markdown"
+          aria-label="Export active note as Markdown"
+          class="inline-flex h-9 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-900 shadow-sm transition-colors hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:pointer-events-none disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50 dark:hover:bg-zinc-900 dark:focus-visible:ring-zinc-600 dark:focus-visible:ring-offset-zinc-950"
+        >
+          <i data-lucide="download" class="h-3.5 w-3.5"></i>
+          <span class="hidden lg:inline">Export .md</span>
+        </button>
+
+        <button
+          id="theme-toggle"
+          type="button"
+          title="Toggle theme"
+          aria-label="Toggle dark mode"
+          class="inline-flex h-9 w-9 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100 dark:focus-visible:ring-zinc-600 dark:focus-visible:ring-offset-zinc-950"
+        >
+          <i data-lucide="moon" class="h-4 w-4 dark:hidden"></i>
+          <i data-lucide="sun" class="hidden h-4 w-4 dark:block"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- ============================================================
+         BODY: sidebar + editor + preview
+         ============================================================ -->
+    <div class="relative flex min-h-0 flex-1">
+
+      <!-- Mobile drawer backdrop -->
+      <div
+        id="sidebar-backdrop"
+        class="fixed inset-0 z-40 hidden bg-black/60 backdrop-blur-[1px] md:hidden"
+        aria-hidden="true"
+      ></div>
+
+      <!-- ------------------------------------------------------------
+           SIDEBAR (static on md+, slide-over Sheet on mobile)
+           ------------------------------------------------------------ -->
+      <aside
+        id="sidebar"
+        class="fixed inset-y-0 left-0 z-50 hidden w-[85vw] max-w-[320px] shrink-0 flex-col border-r border-zinc-200 bg-zinc-50/80 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/50 md:static md:z-auto md:flex md:w-72 md:max-w-none lg:w-80"
+        aria-label="Notes list"
+      >
+        <!-- Sidebar header -->
+        <div class="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-zinc-200 px-3 dark:border-zinc-800">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Notes</span>
+            <span
+              id="note-count"
+              class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-zinc-200 bg-white px-1.5 text-[10px] font-semibold text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400"
+            >0</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button
+              id="new-note-button"
+              type="button"
+              title="New note (Cmd/Ctrl + N)"
+              aria-label="Create new note"
+              class="inline-flex h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-2.5 text-xs font-medium text-zinc-50 shadow-sm transition-colors hover:bg-zinc-900/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-50/90 dark:focus-visible:ring-zinc-600"
+            >
+              <i data-lucide="plus" class="h-3.5 w-3.5"></i>
+              <span>New</span>
+            </button>
+            <!-- Mobile: close drawer -->
+            <button
+              id="sidebar-close"
+              type="button"
+              aria-label="Close notes sidebar"
+              class="inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-200/60 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 md:hidden"
+            >
+              <i data-lucide="x" class="h-4 w-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search -->
+        <div class="shrink-0 px-3 py-3">
+          <div class="relative">
+            <i
+              data-lucide="search"
+              class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400 dark:text-zinc-500"
+            ></i>
+            <input
+              id="search-input"
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Search notes…"
+              aria-label="Search notes by title or content"
+              class="h-9 w-full rounded-md border border-zinc-200 bg-white pl-8 pr-8 text-base text-zinc-950 shadow-sm transition-colors placeholder:text-zinc-400 focus-visible:border-zinc-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/30 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus-visible:border-zinc-600 dark:focus-visible:ring-zinc-600/30 md:text-sm"
+            />
+            <button
+              id="clear-search"
+              type="button"
+              aria-label="Clear search"
+              class="absolute right-1.5 top-1/2 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            >
+              <i data-lucide="x" class="h-3 w-3"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Note list -->
+        <div id="notes-list" class="min-h-0 flex-1 overflow-y-auto px-2 pb-3" role="list"></div>
+
+        <!-- Sidebar footer: data portability -->
+        <div
+          class="shrink-0 border-t border-zinc-200 bg-zinc-50/60 p-2 dark:border-zinc-800 dark:bg-zinc-900/40"
+        >
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              id="backup-json-button"
+              type="button"
+              title="Download every note as a JSON archive"
+              class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-900 shadow-sm transition-colors hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50 dark:hover:bg-zinc-900"
+            >
+              <i data-lucide="hard-drive-download" class="h-3.5 w-3.5"></i>
+              Backup JSON
+            </button>
+            <button
+              id="import-button"
+              type="button"
+              title="Import a JSON backup or a .md file"
+              class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-900 shadow-sm transition-colors hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50 dark:hover:bg-zinc-900"
+            >
+              <i data-lucide="upload" class="h-3.5 w-3.5"></i>
+              Import
+            </button>
+          </div>
+          <input id="import-input" type="file" accept=".json,.md,.markdown,.txt,application/json,text/markdown" class="hidden" />
+          <p class="mt-2 px-1 text-[10px] leading-relaxed text-zinc-400 dark:text-zinc-500">
+            Stored locally in this browser. Nothing is uploaded.
+          </p>
+        </div>
+      </aside>
+
+      <!-- ------------------------------------------------------------
+           MAIN: editor + preview
+           ------------------------------------------------------------ -->
+      <main class="flex min-w-0 flex-1 flex-col overflow-hidden">
+
+        <!-- Document header: title input (16px on mobile to avoid iOS zoom) -->
+        <div class="shrink-0 border-b border-zinc-200 px-3 py-2.5 dark:border-zinc-800 sm:px-4">
+          <div class="flex items-center gap-2">
+            <input
+              id="title-input"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Untitled note"
+              aria-label="Note title"
+              class="h-9 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-2 text-base font-semibold tracking-tight text-zinc-950 transition-colors placeholder:text-zinc-400 hover:border-zinc-200 focus-visible:border-zinc-300 focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/30 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:hover:border-zinc-800 dark:focus-visible:border-zinc-700 dark:focus-visible:bg-zinc-900/60 dark:focus-visible:ring-zinc-600/30 md:text-sm"
+            />
+            <div class="flex shrink-0 items-center gap-1">
+              <button
+                id="pin-button"
+                type="button"
+                title="Pin / unpin note"
+                aria-label="Pin note"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
+              >
+                <i data-lucide="pin" class="h-4 w-4"></i>
+              </button>
+              <button
+                id="delete-button"
+                type="button"
+                title="Delete note"
+                aria-label="Delete note"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+              >
+                <i data-lucide="trash-2" class="h-4 w-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Formatting toolbar (horizontally scrollable on mobile) -->
+        <div
+          id="toolbar"
+          class="scrollbar-none shrink-0 overflow-x-auto border-b border-zinc-200 bg-white px-2 py-1.5 dark:border-zinc-800 dark:bg-zinc-950"
+          role="toolbar"
+          aria-label="Markdown formatting"
+        >
+          <div id="toolbar-buttons" class="flex w-max items-center gap-0.5"></div>
+        </div>
+
+        <!-- Panes -->
+        <div class="relative flex min-h-0 flex-1 overflow-hidden">
+          <!-- Editor pane -->
+          <section
+            id="pane-editor"
+            class="flex min-w-0 flex-1 flex-col border-zinc-200 dark:border-zinc-800"
+            aria-label="Markdown editor"
+          >
+            <textarea
+              id="editor"
+              spellcheck="true"
+              placeholder="Start writing Markdown…&#10;&#10;Tip: press Tab to indent, Cmd/Ctrl+B for bold."
+              aria-label="Note content"
+              class="h-full w-full flex-1 resize-none border-0 bg-transparent px-4 py-4 font-mono text-base leading-relaxed text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-0 dark:text-zinc-100 dark:placeholder:text-zinc-600 sm:px-6 md:text-sm"
+            ></textarea>
+          </section>
+
+          <!-- Preview pane -->
+          <section
+            id="pane-preview"
+            class="min-w-0 flex-1 overflow-y-auto border-l border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
+            aria-label="Markdown preview"
+            aria-live="polite"
+          >
+            <div class="px-4 py-5 sm:px-8 sm:py-7">
+              <article
+                id="preview"
+                class="prose prose-zinc dark:prose-invert max-w-none prose-headings:scroll-mt-20 prose-p:text-[15px] prose-p:leading-7 prose-pre:bg-zinc-950 prose-pre:text-zinc-100 dark:prose-pre:bg-zinc-900/80 prose-pre:border prose-pre:border-zinc-800 prose-code:before:content-none prose-code:after:content-none"
+              ></article>
+            </div>
+          </section>
+
+          <!-- Empty state: a search query matched nothing -->
+          <div
+            id="no-results-state"
+            class="absolute inset-0 hidden flex-col items-center justify-center gap-3 bg-white px-6 text-center dark:bg-zinc-950"
+          >
+            <div
+              class="flex h-12 w-12 items-center justify-center rounded-full border border-zinc-200 bg-zinc-50 text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-500"
+            >
+              <i data-lucide="search-x" class="h-5 w-5"></i>
+            </div>
+            <div class="space-y-1">
+              <h2 class="text-sm font-semibold tracking-tight">No notes match your search</h2>
+              <p class="max-w-xs text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                Nothing found for
+                <span id="no-results-query" class="font-medium text-zinc-900 dark:text-zinc-100">“”</span>.
+                Try a different keyword.
+              </p>
+            </div>
+            <button
+              id="no-results-clear"
+              type="button"
+              class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-900 shadow-sm transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50 dark:hover:bg-zinc-900"
+            >
+              <i data-lucide="x" class="h-3.5 w-3.5"></i>
+              Clear search
+            </button>
+          </div>
+
+          <!-- Empty state (no notes at all) -->
+          <div
+            id="empty-state"
+            class="absolute inset-0 hidden flex-col items-center justify-center gap-3 bg-white px-6 text-center dark:bg-zinc-950"
+          >
+            <div
+              class="flex h-12 w-12 items-center justify-center rounded-full border border-zinc-200 bg-zinc-50 text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-500"
+            >
+              <i data-lucide="file-text" class="h-5 w-5"></i>
+            </div>
+            <div class="space-y-1">
+              <h2 class="text-sm font-semibold tracking-tight">No note selected</h2>
+              <p class="max-w-xs text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                Create a new note or pick one from the sidebar to start writing.
+              </p>
+            </div>
+            <button
+              id="empty-new-note"
+              type="button"
+              class="inline-flex h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-zinc-50 shadow-sm transition-colors hover:bg-zinc-900/90 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-50/90"
+            >
+              <i data-lucide="plus" class="h-3.5 w-3.5"></i>
+              New note
+            </button>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- ============================================================
+         STATUS BAR
+         ============================================================ -->
+    <footer
+      class="flex h-9 shrink-0 items-center justify-between gap-3 border-t border-zinc-200 bg-zinc-50/80 px-3 text-[11px] text-zinc-500 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400 sm:px-4"
+    >
+      <!-- Left: counts -->
+      <div class="flex min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap">
+        <span class="inline-flex items-center gap-1" title="Word count">
+          <i data-lucide="type" class="h-3 w-3 shrink-0"></i>
+          <span id="stat-words" class="tabular-nums">0 words</span>
+        </span>
+        <span class="inline-flex items-center gap-1" title="Character count">
+          <i data-lucide="hash" class="h-3 w-3 shrink-0"></i>
+          <span id="stat-chars" class="tabular-nums">0 chars</span>
+        </span>
+        <span class="hidden items-center gap-1 sm:inline-flex" title="Estimated reading time">
+          <i data-lucide="clock" class="h-3 w-3 shrink-0"></i>
+          <span id="stat-reading" class="tabular-nums">0 min read</span>
+        </span>
+        <span class="hidden items-center gap-1 lg:inline-flex" title="Cursor position">
+          <i data-lucide="corner-down-right" class="h-3 w-3 shrink-0"></i>
+          <span id="stat-cursor" class="tabular-nums">Ln 1, Col 1</span>
+        </span>
+      </div>
+
+      <!-- Right: save status -->
+      <div class="flex shrink-0 items-center gap-2">
+        <span id="save-status" class="inline-flex items-center gap-1.5" data-state="idle">
+          <span id="save-dot" class="h-1.5 w-1.5 rounded-full bg-zinc-400 dark:bg-zinc-600"></span>
+          <span id="save-text">Saved</span>
+        </span>
+        <span class="hidden text-zinc-300 dark:text-zinc-700 sm:inline">•</span>
+        <span id="stat-updated" class="hidden tabular-nums sm:inline">—</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================================================================
+       DELETE CONFIRMATION DIALOG (shadcn-style, no browser confirm())
+       ================================================================== -->
+  <div
+    id="delete-dialog"
+    class="fixed inset-0 z-[60] hidden items-center justify-center p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="delete-dialog-title"
+    aria-describedby="delete-dialog-description"
+  >
+    <div id="delete-dialog-backdrop" class="absolute inset-0 bg-black/60 animate-fade-in"></div>
+
+    <div
+      class="relative w-full max-w-[440px] animate-zoom-in rounded-lg border border-zinc-200 bg-white p-6 shadow-lg dark:border-zinc-800 dark:bg-zinc-950"
+    >
+      <div class="flex flex-col gap-1.5">
+        <h2 id="delete-dialog-title" class="text-lg font-semibold leading-none tracking-tight">
+          Delete note
+        </h2>
+        <p id="delete-dialog-description" class="text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
+          This will permanently delete
+          <span id="delete-dialog-note-title" class="font-medium text-zinc-900 dark:text-zinc-100">this note</span>.
+          This action cannot be undone.
+        </p>
+      </div>
+
+      <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button
+          id="delete-cancel"
+          type="button"
+          class="inline-flex h-9 items-center justify-center rounded-md border border-zinc-200 bg-white px-4 text-sm font-medium text-zinc-900 shadow-sm transition-colors hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50 dark:hover:bg-zinc-900 dark:focus-visible:ring-zinc-600 dark:focus-visible:ring-offset-zinc-950"
+        >
+          Cancel
+        </button>
+        <button
+          id="delete-confirm"
+          type="button"
+          class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-red-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-red-600/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-zinc-950"
+        >
+          <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================
+       TOAST (lightweight, non-blocking feedback)
+       ================================================================== -->
+  <div
+    id="toast"
+    class="pointer-events-none fixed inset-x-0 bottom-12 z-[70] mx-auto hidden w-max max-w-[calc(100%-2rem)] animate-toast-in"
+    role="status"
+    aria-live="polite"
+  >
+    <div
+      class="flex items-center gap-2 rounded-md border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-900 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50"
+    >
+      <i id="toast-icon" data-lucide="check-circle-2" class="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-500"></i>
+      <span id="toast-text">Saved</span>
+    </div>
+  </div>
+
+  <!-- ==================================================================
+       SCRIPTS — loaded in dependency order (no ES modules → no CORS issues
+       when the app is opened directly from the filesystem)
+       ================================================================== -->
+  <!-- Lucide icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Markdown parser -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <!-- DOMPurify: every marked.parse() result is sanitised before innerHTML -->
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+
+  <script src="storage.js"></script>
+  <script src="editor.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
